@@ -5,19 +5,16 @@ import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.ChoiceBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.SplitPane;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
-import javafx.scene.control.TextField;
+import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+
+import java.io.InputStream;
+import java.util.Scanner;
 
 public class HelloApplication extends Application {
 
@@ -26,39 +23,69 @@ public class HelloApplication extends Application {
     private static final String FUNCTION_BUTTON_STYLE =
             "-fx-text-fill: black; -fx-font-size: 14px; -fx-background-radius: 0; -fx-border-radius: 0;";
 
+    //Main
+    private VBox root;
+
+    private HBox toolbar;
+    private Button fileButton;
+    private Button editButton;
+    private Button viewButton;
+    private Button displayButton;
+    private Button languageButton;
+    private Button helpButton;
+
+    private HBox functionSettings;
+    private Button button1;
+    private Button button2;
+    private Button button3;
+    private Button button4;
+    private Button button5;
+    private Button button6;
+    private Button Settings;
+
+    private TabPane workSpaceTabs;
+
+    private Scene mainScene;
+
+    //Bible Tab
+    private TextField searchField;
+    private ChoiceBox<String> searchChoice;
+    private Button searchButton;
+    private HBox searchBibleHBox;
+    private VBox bookVBox;
+    private VBox chapterVBox;
+    private VBox verseVBox;
+    private HBox bcvHBOX;
+    private ScrollPane historyPane;
+    private SplitPane bcvHistorySplitPane;
+    private VBox mainBibleContent;
+    private Label liveOutputLabel;
+    private ScrollPane livePane;
+    private VBox liveContent;
+    private SplitPane mainLiveSplitPane;
+
+    private String pathToBible;
+
+    //Slides Tab
+
+    //Pictures Tab
+
     @Override
     public void start(Stage stage) {
-        VBox root = new VBox();
+        root = new VBox();
 
         // Top navigation / menu bar
-        HBox toolbar = new HBox(2);
-        toolbar.setAlignment(Pos.CENTER_LEFT);
-        String[] navLabels = {"File", "Edit", "View", "Display", "Language", "Help"};
-        for (String text : navLabels) {
-            Button btn = new Button(text);
-            btn.setStyle(TOOLBAR_BUTTON_STYLE);
-            toolbar.getChildren().add(btn);
-        }
+        toolbar = createNavButtons();
+
 
         // Quick-action function strip
-        HBox functionSettings = new HBox(5);
-        functionSettings.setPadding(new Insets(5));
-        functionSettings.setAlignment(Pos.CENTER_LEFT);
-        String[] fnLabels = {"button1", "button2", "button3", "button4", "button5", "button6", "Settings"};
-        for (String text : fnLabels) {
-            Button btn = new Button(text);
-            btn.setStyle(FUNCTION_BUTTON_STYLE);
-            functionSettings.getChildren().add(btn);
-        }
+        functionSettings = createQuickActionButtons();
 
         // Main workspace tabs
-        TabPane workSpaceTabs = new TabPane();
+        workSpaceTabs = new TabPane();
         workSpaceTabs.setStyle("-fx-tab-min-width: 150px;");
-        workSpaceTabs.getTabs().addAll(
-                buildBibleTab(),
-                buildSlidesTab(),
-                buildPicturesTab()
-        );
+        workSpaceTabs.getTabs().addAll(buildBibleTab(), buildSlidesTab(), buildPicturesTab());
+
         for (Tab tab : workSpaceTabs.getTabs()) {
             tab.setClosable(false);
         }
@@ -66,8 +93,8 @@ public class HelloApplication extends Application {
         root.getChildren().addAll(toolbar, functionSettings, workSpaceTabs);
         VBox.setVgrow(workSpaceTabs, Priority.ALWAYS);
 
-        Scene scene = new Scene(root);
-        scene.setOnKeyPressed(event -> {
+        mainScene = new Scene(root);
+        mainScene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.F11) {
                 stage.setFullScreen(!stage.isFullScreen());
             }
@@ -75,59 +102,62 @@ public class HelloApplication extends Application {
 
         stage.setTitle("ProjectorZ");
         stage.setMaximized(true);
-        stage.setScene(scene);
+        stage.setScene(mainScene);
         stage.show();
+
+        readBible("nkjv");
+
+        //addFunctionality(); //to the textfields
     }
 
     public Tab buildBibleTab() {
         Label searchLabel = new Label("Search:");
-        TextField searchField = new TextField();
-        searchField.setPromptText("Search scripture...");
+        searchField = new TextField();
         HBox.setHgrow(searchField, Priority.ALWAYS);
 
-        ChoiceBox<String> searchChoice = new ChoiceBox<>();
+        searchChoice = new ChoiceBox<>();
         searchChoice.getItems().addAll("Entire Bible", "Book", "Chapter");
         searchChoice.setValue("Entire Bible");
 
-        Button searchButton = new Button("Search");
+        searchButton = new Button("Search");
 
-        HBox searchBibleHBox = new HBox(10, searchLabel, searchField, searchChoice, searchButton);
+        searchBibleHBox = new HBox(10, searchLabel, searchField, searchChoice, searchButton);
         searchBibleHBox.setPadding(new Insets(5));
         searchBibleHBox.setAlignment(Pos.CENTER_LEFT);
 
         // Book / Chapter / Verse columns
-        VBox bookVBox = createBcvColumn("Book:", 200, 200);
-        VBox chapterVBox = createBcvColumn("Chapter:", 75, 75);
-        VBox verseVBox = createBcvColumn("Verse:", 500, 0);
+        bookVBox = createBcvColumn("Book:", 200, 200);
+        chapterVBox = createBcvColumn("Chapter:", 75, 75);
+        verseVBox = createBcvColumn("Verse:", 500, 0);
 
-        HBox bcvHBOX = new HBox(bookVBox, chapterVBox, verseVBox);
+        bcvHBOX = new HBox(bookVBox, chapterVBox, verseVBox);
         HBox.setHgrow(verseVBox, Priority.ALWAYS);
 
         // History pane
-        ScrollPane historyPane = new ScrollPane();
+        historyPane = new ScrollPane();
         historyPane.setPadding(new Insets(5));
         historyPane.setFitToWidth(true);
 
-        SplitPane bcvHistorySplitPane = new SplitPane(bcvHBOX, historyPane);
+        bcvHistorySplitPane = new SplitPane(bcvHBOX, historyPane);
         bcvHistorySplitPane.setOrientation(Orientation.VERTICAL);
         VBox.setVgrow(bcvHistorySplitPane, Priority.ALWAYS);
 
-        VBox mainBibleContent = new VBox(5, searchBibleHBox, bcvHistorySplitPane);
+        mainBibleContent = new VBox(5, searchBibleHBox, bcvHistorySplitPane);
         mainBibleContent.setPadding(new Insets(0, 5, 5, 5));
         VBox.setVgrow(mainBibleContent, Priority.ALWAYS);
 
         // Live output preview pane
-        Label liveOutputLabel = new Label("Live Output");
-        ScrollPane livePane = new ScrollPane();
+        liveOutputLabel = new Label("Live Output");
+        livePane = new ScrollPane();
         livePane.setFitToWidth(true);
         VBox.setVgrow(livePane, Priority.ALWAYS);
 
-        VBox liveContent = new VBox(10, liveOutputLabel, livePane);
+        liveContent = new VBox(10, liveOutputLabel, livePane);
         liveContent.setPadding(new Insets(5));
         liveContent.setMinWidth(500);
         liveContent.setMaxWidth(1000);
 
-        SplitPane mainLiveSplitPane = new SplitPane(mainBibleContent, liveContent);
+        mainLiveSplitPane = new SplitPane(mainBibleContent, liveContent);
 
         return new Tab("Bible", mainLiveSplitPane);
     }
@@ -150,6 +180,197 @@ public class HelloApplication extends Application {
         }
 
         return column;
+    }
+
+    public HBox createNavButtons(){
+
+        HBox navHBox = new HBox(2);
+        navHBox.setAlignment(Pos.CENTER_LEFT);
+
+        fileButton = new Button("File");
+        editButton = new Button("Edit");
+        viewButton = new Button("View");
+        displayButton = new Button("Display");
+        languageButton = new Button("Language");
+        helpButton = new Button("Help");
+
+        fileButton.setStyle(TOOLBAR_BUTTON_STYLE);
+        editButton.setStyle(TOOLBAR_BUTTON_STYLE);
+        viewButton.setStyle(TOOLBAR_BUTTON_STYLE);
+        displayButton.setStyle(TOOLBAR_BUTTON_STYLE);
+        languageButton.setStyle(TOOLBAR_BUTTON_STYLE);
+        helpButton.setStyle(TOOLBAR_BUTTON_STYLE);
+
+        navHBox.getChildren().addAll(fileButton, editButton, viewButton, displayButton, languageButton, helpButton);
+
+        return navHBox;
+    }
+
+    public HBox createQuickActionButtons(){
+
+        HBox QAHBox = new HBox(5);
+        QAHBox.setPadding(new Insets(5));
+        QAHBox.setAlignment(Pos.CENTER_LEFT);
+
+        button1 = new Button("button1");
+        button2 = new Button("button2");
+        button3 = new Button("button3");
+        button4 = new Button("button4");
+        button5 = new Button("button5");
+        button6 = new Button("button6");
+        Settings = new Button("Settings");
+
+        button1.setStyle(FUNCTION_BUTTON_STYLE);
+        button2.setStyle(FUNCTION_BUTTON_STYLE);
+        button3.setStyle(FUNCTION_BUTTON_STYLE);
+        button4.setStyle(FUNCTION_BUTTON_STYLE);
+        button5.setStyle(FUNCTION_BUTTON_STYLE);
+        button6.setStyle(FUNCTION_BUTTON_STYLE);
+        Settings.setStyle(FUNCTION_BUTTON_STYLE);
+
+        QAHBox.getChildren().addAll(button1, button2, button3, button4, button5, button6, Settings);
+
+        return QAHBox;
+    }
+
+
+    public void readBible(String version){
+
+        ScrollPane bookPane = (ScrollPane) bookVBox.getChildren().get(2);
+        ScrollPane chapterPane = (ScrollPane) chapterVBox.getChildren().get(2);
+        ScrollPane versePane = (ScrollPane) verseVBox.getChildren().get(2);
+
+        VBox bookList = new VBox(5);
+        VBox chapterList = new VBox(5);
+        VBox verseList = new VBox(5);
+
+        bookPane.setContent(bookList);
+        chapterPane.setContent(chapterList);
+        versePane.setContent(verseList);
+
+        pathToBible = "/com/example/projectorz/bible_versions/" + version + ".spb";
+        InputStream input = getClass().getResourceAsStream(pathToBible);
+
+        if (input == null) {
+            System.out.println("File not found!");
+            return;
+        }
+
+        try (Scanner myReader = new Scanner(input)) {
+            Button firstBookButton = null;
+            while (myReader.hasNextLine()) {
+                String data = myReader.nextLine();
+
+                if (data.startsWith("##") || data.isBlank()) {
+                    continue;
+                }
+
+                String[] parts = data.split("\\t");
+
+                if (parts.length < 3) {
+                    continue;
+                }
+
+                String bookName = parts[1].trim();
+                int chapterCount = Integer.parseInt(parts[2].trim());
+                int bookNumber = Integer.parseInt(parts[0].trim());
+
+
+                Button bookButton = new Button(bookName);
+                bookButton.setMaxWidth(Double.MAX_VALUE);
+
+                bookList.getChildren().add(bookButton);
+
+                if (firstBookButton == null) {
+                    firstBookButton = bookButton;
+                }
+
+                bookButton.setOnAction(event -> {
+
+                    chapterList.getChildren().clear();
+                    verseList.getChildren().clear();
+
+                    Button firstChapterButton = null;
+
+                    for (int i = 1; i <= chapterCount; i++) {
+                        int chapterNumber = i;
+
+                        Button chapterButton = new Button(String.valueOf(i));
+                        chapterButton.setMaxWidth(Double.MAX_VALUE);
+
+                        chapterList.getChildren().add(chapterButton);
+
+                        if (firstChapterButton == null) {
+                            firstChapterButton = chapterButton;
+                        }
+
+                        chapterButton.setOnAction(event1 -> {
+                            verseList.getChildren().clear();
+
+                            try (Scanner scanner = new Scanner(getClass().getResourceAsStream(pathToBible))) {
+
+                                while (scanner.hasNextLine()) {
+                                    String line = scanner.nextLine();
+
+                                    if (!line.startsWith("B")) {
+                                        continue;
+                                    }
+
+                                    String[] verseData = line.split("\\t", 5);
+
+                                    int verseBook = Integer.parseInt(verseData[1]);
+                                    int verseChapter = Integer.parseInt(verseData[2]);
+                                    int verseNumber = Integer.parseInt(verseData[3]);
+
+                                    String verseText = verseData[4];
+
+                                    if (verseBook == bookNumber && verseChapter == chapterNumber) {
+                                        Label verseLabel = new Label(verseNumber + ". " + verseText);
+
+                                        verseLabel.setWrapText(true);
+                                        verseLabel.setMaxWidth(Double.MAX_VALUE);
+
+                                        verseList.getChildren().add(verseLabel);
+//                                        TextArea verseLabel = new TextArea(verseNumber + ". " + verseText);
+//
+//                                        verseLabel.setEditable(false);
+//                                        verseLabel.setWrapText(true);
+//                                        verseLabel.setFocusTraversable(true);
+//
+//                                        verseLabel.setStyle(
+//                                                //"-fx-control-inner-background: transparent;" +
+//                                                //"-fx-background-color: transparent;" +
+//                                                "-fx-border-color: transparent;" +
+//                                                        "-fx-padding: 0;" +
+//                                                        "-fx-font-size: 14px;"
+//                                        );
+//
+//                                        verseLabel.setPrefRowCount(1);
+//                                        verseLabel.setMaxHeight(Region.USE_PREF_SIZE);
+//
+//                                        verseList.getChildren().add(verseLabel);
+                                    }
+                                }
+
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
+                        });
+                    }
+                    if (firstChapterButton != null) {
+                        firstChapterButton.fire();
+                    }
+                });
+
+                if (parts[0].equals("66")){
+                    break;
+                }
+            }
+            if (firstBookButton != null) {
+                firstBookButton.fire();
+            }
+        }
+
     }
 
     public Tab buildSlidesTab() {
