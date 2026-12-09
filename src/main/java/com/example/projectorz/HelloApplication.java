@@ -4,6 +4,7 @@ import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
@@ -65,6 +66,8 @@ public class HelloApplication extends Application {
     private SplitPane mainLiveSplitPane;
 
     private String pathToBible;
+
+    private VBox historyList;
 
     //Slides Tab
 
@@ -233,20 +236,25 @@ public class HelloApplication extends Application {
         return QAHBox;
     }
 
-
     public void readBible(String version){
 
         ScrollPane bookPane = (ScrollPane) bookVBox.getChildren().get(2);
         ScrollPane chapterPane = (ScrollPane) chapterVBox.getChildren().get(2);
         ScrollPane versePane = (ScrollPane) verseVBox.getChildren().get(2);
+        ScrollPane livePane = (ScrollPane) liveContent.getChildren().get(1);
 
         VBox bookList = new VBox(5);
         VBox chapterList = new VBox(5);
         VBox verseList = new VBox(5);
+        VBox liveList = new VBox(5);
+        historyList = new VBox(5);
 
         bookPane.setContent(bookList);
         chapterPane.setContent(chapterList);
         versePane.setContent(verseList);
+        livePane.setContent(liveList);
+        historyPane.setContent(historyList);
+
 
         pathToBible = "/com/example/projectorz/bible_versions/" + version + ".spb";
         InputStream input = getClass().getResourceAsStream(pathToBible);
@@ -279,16 +287,21 @@ public class HelloApplication extends Application {
                 Button bookButton = new Button(bookName);
                 bookButton.setMaxWidth(Double.MAX_VALUE);
 
+                styleBibleButton(bookButton);//////////////////
+
                 bookList.getChildren().add(bookButton);
 
                 if (firstBookButton == null) {
                     firstBookButton = bookButton;
                 }
 
+                //--------------------------------------------------------------- Book Button Action ---------------------------------------------------------------
                 bookButton.setOnAction(event -> {
 
                     chapterList.getChildren().clear();
                     verseList.getChildren().clear();
+
+                    selectBibleButton(bookButton, bookList);
 
                     Button firstChapterButton = null;
 
@@ -298,14 +311,19 @@ public class HelloApplication extends Application {
                         Button chapterButton = new Button(String.valueOf(i));
                         chapterButton.setMaxWidth(Double.MAX_VALUE);
 
+                        styleBibleButton(chapterButton);/////////////////
+
                         chapterList.getChildren().add(chapterButton);
 
                         if (firstChapterButton == null) {
                             firstChapterButton = chapterButton;
                         }
 
+                        //--------------------------------------------------------------- Chapter Button Action ---------------------------------------------------------------
                         chapterButton.setOnAction(event1 -> {
                             verseList.getChildren().clear();
+
+                            selectBibleButton(chapterButton, chapterList);
 
                             try (Scanner scanner = new Scanner(getClass().getResourceAsStream(pathToBible))) {
 
@@ -325,31 +343,55 @@ public class HelloApplication extends Application {
                                     String verseText = verseData[4];
 
                                     if (verseBook == bookNumber && verseChapter == chapterNumber) {
-                                        Label verseLabel = new Label(verseNumber + ". " + verseText);
+                                        Button verseButton = new Button(verseNumber + ". " + verseText);
+                                        styleBibleButton(verseButton);
 
-                                        verseLabel.setWrapText(true);
-                                        verseLabel.setMaxWidth(Double.MAX_VALUE);
+                                        verseList.getChildren().add(verseButton);
 
-                                        verseList.getChildren().add(verseLabel);
-//                                        TextArea verseLabel = new TextArea(verseNumber + ". " + verseText);
-//
-//                                        verseLabel.setEditable(false);
-//                                        verseLabel.setWrapText(true);
-//                                        verseLabel.setFocusTraversable(true);
-//
-//                                        verseLabel.setStyle(
-//                                                //"-fx-control-inner-background: transparent;" +
-//                                                //"-fx-background-color: transparent;" +
-//                                                "-fx-border-color: transparent;" +
-//                                                        "-fx-padding: 0;" +
-//                                                        "-fx-font-size: 14px;"
-//                                        );
-//
-//                                        verseLabel.setPrefRowCount(1);
-//                                        verseLabel.setMaxHeight(Region.USE_PREF_SIZE);
-//
-//                                        verseList.getChildren().add(verseLabel);
+                                        //--------------------------------------------------------------- Verse Button Action ---------------------------------------------------------------
+                                        verseButton.setOnMouseClicked(event2 -> {
+                                            if(event2.getClickCount() == 1){
+                                                selectBibleButton(verseButton, verseList);
+                                            }
+                                            if (event2.getClickCount() == 2) {
+
+                                                selectBibleButton(verseButton, verseList);
+
+                                                populateHistoryPane(verseButton);
+
+                                                liveList.getChildren().clear();
+
+                                                for (Node node : verseList.getChildren()) {
+
+                                                    if (node instanceof Button chapterVerse) {
+
+                                                        Button liveVerse = new Button(chapterVerse.getText());
+
+                                                        liveVerse.setMaxWidth(Double.MAX_VALUE);
+                                                        styleBibleButton(liveVerse);
+
+                                                        liveList.getChildren().add(liveVerse);
+
+                                                        // Highlight the verse that was originally clicked
+                                                        if (chapterVerse == verseButton) {
+                                                            selectBibleButton(liveVerse, liveList);
+                                                        }
+
+                                                        //--------------------------------------------------------------- Live Verse Button Action ---------------------------------------------------------------
+                                                        liveVerse.setOnAction(event3 -> {
+                                                            selectBibleButton(liveVerse, liveList);
+                                                            selectBibleButton(chapterVerse, verseList);
+
+                                                            populateHistoryPane(liveVerse);
+
+                                                        });
+                                                    }
+                                                }
+                                            }
+                                        });
                                     }
+
+
                                 }
 
                             } catch (Exception e) {
@@ -371,6 +413,60 @@ public class HelloApplication extends Application {
             }
         }
 
+    }
+
+    private void populateHistoryPane(Button liveVerse){
+        Button historyVerse = new Button(liveVerse.getText());
+        styleBibleButton(historyVerse);
+
+        if(historyList.getChildren().isEmpty() || !((Button)historyList.getChildren().getLast()).getText().equals(historyVerse.getText())){
+            historyList.getChildren().add(historyVerse);
+        }
+    }
+
+    private void selectBibleButton(Button selected, VBox container) {
+
+        for (Node node : container.getChildren()) {
+            if (node instanceof Button button) {
+                button.setStyle(
+                    "-fx-background-color: transparent;" +
+                    "-fx-background-radius: 0;" +
+                    "-fx-border-color: transparent;" +
+                    "-fx-padding: 2 8;" +
+                    "-fx-alignment: CENTER_LEFT;" +
+                    "-fx-font-size: 14px;" +
+                    "-fx-cursor: hand;"
+                );
+            }
+        }
+
+        selected.setStyle(
+            "-fx-background-color: #d6e5f7;" +
+            "-fx-background-radius: 0;" +
+            "-fx-text-fill: #172b45;" +
+            "-fx-padding: 2 8;" +
+            "-fx-alignment: CENTER_LEFT;" +
+            "-fx-font-size: 14px;" +
+            "-fx-cursor: hand;"
+        );
+    }
+
+    private void styleBibleButton(Button button) {
+
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setMinHeight(30);
+        button.setFocusTraversable(false);
+        button.setWrapText(true);
+
+        button.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-background-radius: 0;" +
+            "-fx-border-color: transparent;" +
+            "-fx-padding: 2 8;" +
+            "-fx-alignment: CENTER_LEFT;" +
+            "-fx-font-size: 14px;" +
+            "-fx-cursor: hand;"
+        );
     }
 
     public Tab buildSlidesTab() {
