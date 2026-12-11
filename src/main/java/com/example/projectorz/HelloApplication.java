@@ -1,6 +1,7 @@
 package com.example.projectorz;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -15,6 +16,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Scanner;
 
 public class HelloApplication extends Application {
@@ -67,10 +69,19 @@ public class HelloApplication extends Application {
 
     private String pathToBible;
 
+    private ScrollPane bookPane;
+    private ScrollPane chapterPane;
+    private ScrollPane versePane;
+
+    private VBox bookList;
+    private VBox chapterList;
+    private VBox verseList;
+    private VBox liveList;
     private VBox historyList;
 
-    //Slides Tab
+    private VBox historyVerseList;
 
+    //
     //Pictures Tab
 
     @Override
@@ -238,15 +249,14 @@ public class HelloApplication extends Application {
 
     public void readBible(String version){
 
-        ScrollPane bookPane = (ScrollPane) bookVBox.getChildren().get(2);
-        ScrollPane chapterPane = (ScrollPane) chapterVBox.getChildren().get(2);
-        ScrollPane versePane = (ScrollPane) verseVBox.getChildren().get(2);
-        ScrollPane livePane = (ScrollPane) liveContent.getChildren().get(1);
+        bookPane = (ScrollPane) bookVBox.getChildren().get(2);
+        chapterPane = (ScrollPane) chapterVBox.getChildren().get(2);
+        versePane = (ScrollPane) verseVBox.getChildren().get(2);
 
-        VBox bookList = new VBox(5);
-        VBox chapterList = new VBox(5);
-        VBox verseList = new VBox(5);
-        VBox liveList = new VBox(5);
+        bookList = new VBox(5);
+        chapterList = new VBox(5);
+        verseList = new VBox(5);
+        liveList = new VBox(5);
         historyList = new VBox(5);
 
         bookPane.setContent(bookList);
@@ -255,6 +265,9 @@ public class HelloApplication extends Application {
         livePane.setContent(liveList);
         historyPane.setContent(historyList);
 
+        historyList.heightProperty().addListener((obs, oldHeight, newHeight) -> {
+            historyPane.setVvalue(1.0);
+        });
 
         pathToBible = "/com/example/projectorz/bible_versions/" + version + ".spb";
         InputStream input = getClass().getResourceAsStream(pathToBible);
@@ -282,7 +295,6 @@ public class HelloApplication extends Application {
                 String bookName = parts[1].trim();
                 int chapterCount = Integer.parseInt(parts[2].trim());
                 int bookNumber = Integer.parseInt(parts[0].trim());
-
 
                 Button bookButton = new Button(bookName);
                 bookButton.setMaxWidth(Double.MAX_VALUE);
@@ -354,44 +366,12 @@ public class HelloApplication extends Application {
                                                 selectBibleButton(verseButton, verseList);
                                             }
                                             if (event2.getClickCount() == 2) {
+                                                doubleClickVerse(verseButton, bookName, bookNumber, chapterNumber);
 
-                                                selectBibleButton(verseButton, verseList);
 
-                                                populateHistoryPane(verseButton);
-
-                                                liveList.getChildren().clear();
-
-                                                for (Node node : verseList.getChildren()) {
-
-                                                    if (node instanceof Button chapterVerse) {
-
-                                                        Button liveVerse = new Button(chapterVerse.getText());
-
-                                                        liveVerse.setMaxWidth(Double.MAX_VALUE);
-                                                        styleBibleButton(liveVerse);
-
-                                                        liveList.getChildren().add(liveVerse);
-
-                                                        // Highlight the verse that was originally clicked
-                                                        if (chapterVerse == verseButton) {
-                                                            selectBibleButton(liveVerse, liveList);
-                                                        }
-
-                                                        //--------------------------------------------------------------- Live Verse Button Action ---------------------------------------------------------------
-                                                        liveVerse.setOnAction(event3 -> {
-                                                            selectBibleButton(liveVerse, liveList);
-                                                            selectBibleButton(chapterVerse, verseList);
-
-                                                            populateHistoryPane(liveVerse);
-
-                                                        });
-                                                    }
-                                                }
                                             }
                                         });
                                     }
-
-
                                 }
 
                             } catch (Exception e) {
@@ -415,13 +395,140 @@ public class HelloApplication extends Application {
 
     }
 
-    private void populateHistoryPane(Button liveVerse){
-        Button historyVerse = new Button(liveVerse.getText());
+    private void doubleClickVerse(Button clickedButton, String book, int book_num, int chapter){
+        selectBibleButton(clickedButton, verseList);
+
+        liveOutputLabel.setText(book + " " + chapter);
+
+        populateHistoryPane(clickedButton, book, book_num, chapter);
+
+        liveList.getChildren().clear();
+
+        for (Node node : verseList.getChildren()) {
+
+            if (node instanceof Button chapterVerse) {
+
+                Button liveVerse = new Button(chapterVerse.getText());
+                liveVerse.setMaxWidth(Double.MAX_VALUE);
+                styleBibleButton(liveVerse);
+
+                liveList.getChildren().add(liveVerse);
+
+                // Highlight the verse that was originally clicked
+                if (chapterVerse == clickedButton) {
+                    selectBibleButton(liveVerse, liveList);
+                }
+
+                //--------------------------------------------------------------- Live Verse Button Action ---------------------------------------------------------------
+                setLiveVerseAction(liveVerse, chapterVerse, book, book_num, chapter);
+            }
+        }
+    }
+
+    private void setLiveVerseAction(Button liveVerse, Button chapterVerse, String book, int book_num, int chapter){
+        liveVerse.setOnAction(event3 -> {
+            selectBibleButton(liveVerse, liveList);
+            selectBibleButton(chapterVerse, verseList);
+
+            populateHistoryPane(liveVerse, book, book_num, chapter);
+
+        });
+    }
+
+    private void populateHistoryPane(Button liveVerse, String book, int book_num, int chapter){
+        String[] verse = liveVerse.getText().split("\\s", 2);
+
+        Button historyVerse = new Button(book + " " + chapter + ":" + verse[0].replace(".", "") + " " + verse[1]);
         styleBibleButton(historyVerse);
 
         if(historyList.getChildren().isEmpty() || !((Button)historyList.getChildren().getLast()).getText().equals(historyVerse.getText())){
             historyList.getChildren().add(historyVerse);
+
+            Platform.runLater(() -> {
+                historyPane.setVvalue(1.0);
+            });
+
+            historyVerse.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 1) {
+                    selectBibleButton(historyVerse, historyList);
+                }
+                if (event.getClickCount() == 2) {
+
+                    makeHistoryVerseList(historyVerse);
+
+                    //doubleClickVerse(liveVerse, book, book_num, chapter);
+
+
+                }
+            });
         }
+    }
+
+    private void makeHistoryVerseList(Button historyVerse){
+
+        String historyText = historyVerse.getText();
+
+        String bookName = null;
+        int bookNumber = -1;
+
+        // Find the matching book name and number
+        for (int i = 0; i < bookList.getChildren().size(); i++) {
+
+            Button button = (Button) bookList.getChildren().get(i);
+
+            if (historyText.startsWith(button.getText() + " ")) {
+                bookName = button.getText();
+                bookNumber = i + 1;
+                break;
+            }
+        }
+
+        if (bookNumber == -1) return;
+
+        String referenceText = historyText.substring(bookName.length()).trim();
+
+        String[] parts = referenceText.split("\\s+", 2);
+        String[] reference = parts[0].split(":");
+
+        int chapterNumber = Integer.parseInt(reference[0]);
+        int selectedVerse = Integer.parseInt(reference[1]);
+
+        liveOutputLabel.setText(bookName + " " + chapterNumber);
+
+        liveList.getChildren().clear();
+
+        try(Scanner scanner = new Scanner(getClass().getResourceAsStream(pathToBible))){
+            while(scanner.hasNextLine()){
+                String line = scanner.nextLine();
+
+                if (!line.startsWith("B")) continue;
+
+                String[] verseData = line.split("\\t", 5);
+
+                int verseBook = Integer.parseInt(verseData[1]);
+                int verseChapter = Integer.parseInt(verseData[2]);
+                int verseNumber = Integer.parseInt(verseData[3]);
+
+                String verseText = verseData[4];
+
+                if (verseBook == bookNumber && verseChapter == chapterNumber) {
+                    Button liveVerse = new Button(verseNumber + ". " + verseText);
+
+                    styleBibleButton(liveVerse);
+
+                    liveList.getChildren().add(liveVerse);
+
+                    if (verseNumber == selectedVerse) {
+                        selectBibleButton(liveVerse, liveList);
+                    }
+
+                    setLiveVerseAction(liveVerse, historyVerse, bookName, bookNumber, chapterNumber);
+                }
+            }
+        }catch (Exception e) {
+            e.printStackTrace();
+        }
+
     }
 
     private void selectBibleButton(Button selected, VBox container) {
